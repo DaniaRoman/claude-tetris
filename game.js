@@ -43,6 +43,13 @@ const canvas = document.getElementById('board');
 const ctx = canvas.getContext('2d');
 const nextCanvas = document.getElementById('next-canvas');
 const nextCtx = nextCanvas.getContext('2d');
+const nextSection = document.getElementById('next-section');
+const swapChip = document.getElementById('swap-chip');
+// Small previews for queue positions 2-5
+const queueSlots = [2, 3, 4, 5].map(position => {
+  const slot = document.getElementById(`queue-canvas-${position}`);
+  return { canvas: slot, context: slot.getContext('2d') };
+});
 const scoreEl = document.getElementById('score');
 const linesEl = document.getElementById('lines');
 const levelEl = document.getElementById('level');
@@ -52,7 +59,7 @@ const overlayScore = document.getElementById('overlay-score');
 const restartBtn = document.getElementById('restart-btn');
 const resumeBtn = document.getElementById('resume-btn');
 
-let board, pids, nextPid, faces, current, next, score, lines, level, paused, gameOver, lastTime, dropAccum, dropInterval, animId;
+let board, pids, nextPid, faces, current, queue, score, lines, level, paused, gameOver, lastTime, dropAccum, dropInterval, animId;
 
 function createBoard() {
   return Array.from({ length: ROWS }, () => new Array(COLS).fill(0));
@@ -178,12 +185,11 @@ function lockPiece() {
 }
 
 function spawn() {
-  current = next;
-  next = randomPiece();
+  current = PieceQueue.takeNext(queue, randomPiece);
   if (collide(current.shape, current.x, current.y)) {
     endGame();
   }
-  drawNext();
+  drawQueue();
 }
 
 function updateHUD() {
@@ -393,16 +399,35 @@ function draw() {
     { x: current.x + f.c, y: current.y + f.r, rot: current.rot });
 }
 
-function drawNext() {
-  const NB = 30;
-  nextCtx.clearRect(0, 0, nextCanvas.width, nextCanvas.height);
-  const shape = next.shape;
-  const offX = Math.floor((4 - shape[0].length) / 2);
-  const offY = Math.floor((4 - shape.length) / 2);
-  const f = faceCell(shape);
-  const cells = [];
-  shape.forEach((row, r) => row.forEach((v, c) => { if (v) cells.push({ x: offX + c, y: offY + r }); }));
-  drawPiece(nextCtx, cells, next.type, NB, 0, 1.4, { x: offX + f.c, y: offY + f.r, rot: 0 });
+// Draws a queued piece centered on its canvas, measured by its occupied cells
+function drawPreview(canvas, context, piece, cellSize, lift, withFace) {
+  const filled = [];
+  piece.shape.forEach((row, r) => row.forEach((v, c) => { if (v) filled.push({ x: c, y: r }); }));
+  const minX = Math.min(...filled.map(c => c.x));
+  const minY = Math.min(...filled.map(c => c.y));
+  // cells stay integers starting at 0: drawPiece finds neighbors by cell key
+  const cells = filled.map(c => ({ x: c.x - minX, y: c.y - minY }));
+  const width = (Math.max(...cells.map(c => c.x)) + 1) * cellSize;
+  const height = (Math.max(...cells.map(c => c.y)) + 1) * cellSize;
+  const f = faceCell(piece.shape);
+  const face = withFace ? { x: f.c - minX, y: f.r - minY, rot: 0 } : null;
+
+  context.clearRect(0, 0, canvas.width, canvas.height);
+  context.save();
+  context.translate((canvas.width - width) / 2, (canvas.height - height) / 2);
+  drawPiece(context, cells, piece.type, cellSize, 0, lift, face);
+  context.restore();
+}
+
+function drawQueue() {
+  const [head, ...rest] = queue.pieces;
+  drawPreview(nextCanvas, nextCtx, head, 30, 1.4, true);
+  rest.forEach((piece, i) => {
+    const { canvas: slot, context } = queueSlots[i];
+    drawPreview(slot, context, piece, 10, 0.6, false);
+  });
+  nextSection.classList.toggle('used', queue.swapUsed);
+  swapChip.textContent = queue.swapUsed ? 'usado' : 'listo';
 }
 
 function endGame() {
@@ -460,7 +485,7 @@ function init() {
   dropInterval = 1000;
   dropAccum = 0;
   lastTime = performance.now();
-  next = randomPiece();
+  queue = PieceQueue.createQueue(randomPiece);
   spawn();
   updateHUD();
   overlay.classList.add('hidden');
@@ -472,6 +497,11 @@ function init() {
 document.addEventListener('keydown', e => {
   if (e.code === 'KeyP') { togglePause(); return; }
   if (paused || gameOver) return;
+  const position = PieceQueue.swapPositionFromKey(e);
+  if (position) {
+    if (PieceQueue.swapWithNext(queue, position)) drawQueue();
+    return;
+  }
   switch (e.code) {
     case 'ArrowLeft':
       if (!collide(current.shape, current.x - 1, current.y)) current.x--;

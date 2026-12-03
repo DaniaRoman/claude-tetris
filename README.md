@@ -16,11 +16,13 @@ Implementación del clásico **Tetris** en JavaScript vanilla, usando HTML5 Canv
   - [Cómo ejecutar el juego](#cómo-ejecutar-el-juego)
     - [Opción 1: abrir el archivo directamente](#opción-1-abrir-el-archivo-directamente)
     - [Opción 2: servidor local (recomendado)](#opción-2-servidor-local-recomendado)
+  - [Pruebas](#pruebas)
   - [Controles](#controles)
   - [Cómo funciona](#cómo-funciona)
     - [1. `index.html`](#1-indexhtml)
     - [2. `style.css`](#2-stylecss)
     - [3. `game.js`](#3-gamejs)
+    - [4. `queue.js`](#4-queuejs)
     - [Flujo del juego](#flujo-del-juego)
   - [Tecnologías](#tecnologías)
   - [Estructura del proyecto](#estructura-del-proyecto)
@@ -38,7 +40,7 @@ Es una versión jugable del Tetris clásico con todas las mecánicas que esperar
 - **Rotación** con _wall kicks_ básicos (pequeños desplazamientos para que la pieza pueda rotar pegada a la pared).
 - **Soft drop** (bajada acelerada) y **hard drop** (caída instantánea).
 - **Pieza fantasma** (_ghost piece_): muestra dónde aterrizará la pieza actual.
-- **Vista previa** de la siguiente pieza.
+- **Cola de 5 piezas** a la vista, con **un cambio por pieza en caída**: las teclas `2`-`5` intercambian esa posición con la siguiente pieza. El cambio se recarga cuando aparece una pieza nueva.
 - **Sistema de puntuación** clásico de Tetris (100 / 300 / 500 / 800 multiplicado por nivel).
 - **Niveles** que aumentan cada 10 líneas y aceleran la caída.
 - **Pausa** y **Game Over** con opción de reinicio.
@@ -76,6 +78,16 @@ Después abre `http://localhost:8000` en el navegador.
 
 ---
 
+## Pruebas
+
+Las pruebas usan el ejecutor integrado de Node.js, sin instalar dependencias:
+
+```bash
+node --test
+```
+
+---
+
 ## Controles
 
 | Tecla     | Acción                            |
@@ -84,20 +96,21 @@ Después abre `http://localhost:8000` en el navegador.
 | `↑` o `X` | Rotar la pieza en sentido horario |
 | `↓`       | Soft drop (bajar más rápido)      |
 | `Espacio` | Hard drop (caída instantánea)     |
+| `2` - `5` | Cambiar por la siguiente pieza    |
 | `P`       | Pausar / reanudar                 |
 
 ---
 
 ## Cómo funciona
 
-El juego se compone de tres archivos que cooperan:
+Estos son los archivos principales del juego:
 
 ### 1. `index.html`
 
 Define la estructura visual:
 
 - Un `<canvas id="board">` de **300 × 600** píxeles donde se renderiza el tablero.
-- Un panel lateral con `SCORE`, `LINES`, `LEVEL`, vista de la siguiente pieza y la lista de controles.
+- Un panel lateral con `SCORE`, `LINES`, `LEVEL`, la cola de las 5 siguientes piezas (con el estado del cambio: `listo` o `usado`) y la lista de controles.
 - Un overlay para los estados **PAUSA** y **GAME OVER**.
 
 ### 2. `style.css`
@@ -106,7 +119,7 @@ Aporta el aspecto visual con estética _dark / retro arcade_: fondo oscuro, tipo
 
 ### 3. `game.js`
 
-Contiene toda la lógica del juego. A grandes rasgos:
+Contiene la lógica principal del juego y el renderizado. A grandes rasgos:
 
 - **Modelo del tablero**: una matriz `ROWS × COLS` donde cada celda guarda `0` (vacía) o un índice de color (1–7) que identifica la pieza.
 - **Piezas**: definidas como matrices cuadradas. Para rotar se calcula la transposición + reverso de filas (`rotateCW`).
@@ -118,13 +131,22 @@ Contiene toda la lógica del juego. A grandes rasgos:
 - **Nivel y velocidad**: el nivel sube cada 10 líneas; la velocidad de caída se calcula como `max(100, 1000 − (level − 1) × 90)` milisegundos.
 - **Ghost piece** (`ghostY`): proyecta la posición final de la pieza actual hacia abajo y la dibuja con `globalAlpha = 0.2`.
 
+### 4. `queue.js`
+
+Lógica pura de la cola de piezas, sin acceso al DOM. Se carga antes que `game.js` y expone el global `PieceQueue` en el navegador (o `module.exports` en las pruebas):
+
+- `createQueue`: crea la cola de 5 piezas con el cambio disponible.
+- `takeNext`: entrega la primera pieza, añade una nueva al final y recarga el cambio.
+- `swapWithNext`: intercambia la posición 2-5 con la primera, una sola vez por carga.
+- `swapPositionFromKey`: traduce las teclas `2`-`5` (fila numérica o teclado numérico) a una posición.
+
 ### Flujo del juego
 
 ```
 init()
   ├─ createBoard()                  → matriz vacía
-  ├─ next = randomPiece()
-  ├─ spawn()                        → mueve next a current y genera nueva next
+  ├─ PieceQueue.createQueue()       → cola de 5 piezas
+  ├─ spawn()                        → saca la primera de la cola a current y la rellena
   └─ requestAnimationFrame(loop)
         ↓
    loop(timestamp)
@@ -133,7 +155,7 @@ init()
      ├─ draw()  (grid + tablero + ghost + pieza actual)
      └─ requestAnimationFrame(loop)
 
-   keydown → mover / rotar / soft-drop / hard-drop / pausa
+   keydown → mover / rotar / soft-drop / hard-drop / cambiar pieza / pausa
 ```
 
 Cuando una pieza recién generada ya colisiona al aparecer (`spawn`), se dispara `endGame()` y se muestra el overlay de **Game Over**.
@@ -142,7 +164,7 @@ Cuando una pieza recién generada ya colisiona al aparecer (`spawn`), se dispara
 
 ## Tecnologías
 
-- **HTML5** — marcado y dos elementos `<canvas>` (tablero y vista previa).
+- **HTML5** — marcado y elementos `<canvas>` (tablero, cola de piezas y fondo animado).
 - **CSS3** — _flexbox_, variables de color, `backdrop-filter` y `box-shadow`.
 - **JavaScript (ES6+) vanilla** — `const`/`let`, _arrow functions_, _spread operator_, `Array.from`, _template literals_…
 - **Canvas 2D API** — para todo el renderizado del juego.
@@ -158,7 +180,9 @@ Cuando una pieza recién generada ya colisiona al aparecer (`spawn`), se dispara
 03-tetris/
 ├── index.html      # Estructura del DOM y canvas
 ├── style.css       # Estilos del juego (dark theme)
-├── game.js         # Toda la lógica del Tetris (~300 líneas)
+├── queue.js        # Cola de piezas y cambio (lógica pura)
+├── game.js         # Lógica principal y renderizado del Tetris
+├── test/           # Pruebas (node --test)
 └── README.md
 ```
 

@@ -19,18 +19,29 @@
           <span class="label">SCORE</span>
           <span class="value" id="score">0</span>
         </div>
-        <div class="panel-section">
-          <span class="label">LINES</span>
-          <span class="value" id="lines">0</span>
-        </div>
-        <div class="panel-section">
-          <span class="label">LEVEL</span>
-          <span class="value" id="level">1</span>
+        <div class="panel-row">
+          <div class="panel-section">
+            <span class="label">LINES</span>
+            <span class="value" id="lines">0</span>
+          </div>
+          <div class="panel-section">
+            <span class="label">LEVEL</span>
+            <span class="value" id="level">1</span>
+          </div>
         </div>
 
-        <div class="panel-section">
-          <span class="label">NEXT</span>
+        <div class="panel-section" id="next-section">
+          <div class="next-header">
+            <span class="label">NEXT</span>
+            <span class="swap-chip" id="swap-chip">listo</span>
+          </div>
           <canvas id="next-canvas" width="120" height="120"></canvas>
+          <ul class="queue-grid">
+            <li><kbd>2</kbd><canvas id="queue-canvas-2" width="42" height="26"></canvas></li>
+            <li><kbd>3</kbd><canvas id="queue-canvas-3" width="42" height="26"></canvas></li>
+            <li><kbd>4</kbd><canvas id="queue-canvas-4" width="42" height="26"></canvas></li>
+            <li><kbd>5</kbd><canvas id="queue-canvas-5" width="42" height="26"></canvas></li>
+          </ul>
         </div>
 
         <div class="panel-section controls">
@@ -40,6 +51,7 @@
             <li><kbd>↑</kbd> rotar</li>
             <li><kbd>↓</kbd> bajar</li>
             <li><kbd>Space</kbd> caída</li>
+            <li><kbd>2</kbd>-<kbd>5</kbd> cambiar</li>
             <li><kbd>P</kbd> pausa</li>
           </ul>
         </div>
@@ -57,6 +69,7 @@
   </div>
 
   <script src="yarn.js"></script>
+  <script src="queue.js"></script>
   <script src="game.js"></script>
 </body>
 </html>
