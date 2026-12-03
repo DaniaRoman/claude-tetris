@@ -466,6 +466,8 @@ function loop(ts) {
       current.y++;
     } else {
       lockPiece();
+      // endGame cannot cancel the frame being run, so do not schedule another
+      if (gameOver) return;
     }
   }
   draw();

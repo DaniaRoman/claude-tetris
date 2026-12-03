@@ -211,3 +211,27 @@ test('restart builds a new queue with the swap ready', () => {
   assert.equal(game.run('queue.swapUsed'), false);
   assert.deepEqual(chipState(game), READY);
 });
+
+// One animation frame, a full drop interval later
+const runGravityFrame = game => game.frames.at(-1)(1000);
+
+test('a game over caused by gravity stops the animation loop', () => {
+  const game = loadGame();
+  // column 0 stays empty so no line clears; the falling and next pieces are blocked
+  game.run('board.forEach(row => row.fill(1, 1))');
+  const scheduled = game.frames.length;
+  runGravityFrame(game);
+  assert.equal(game.run('gameOver'), true);
+  assert.equal(game.frames.length, scheduled);
+});
+
+test('a gravity lock that does not end the game keeps the loop running', () => {
+  const game = loadGame();
+  game.run('current.y = ghostY()');
+  const falling = game.run('current');
+  const scheduled = game.frames.length;
+  runGravityFrame(game);
+  assert.notEqual(game.run('current'), falling);
+  assert.equal(game.run('gameOver'), false);
+  assert.equal(game.frames.length, scheduled + 1);
+});
